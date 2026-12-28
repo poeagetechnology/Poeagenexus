@@ -1,0 +1,35 @@
+# Render Blueprint: Express API + PostgreSQL. The website itself is deployed to Vercel.
+# Values marked "sync: false" are asked for in the Render dashboard and never stored here.
+services:
+  - type: web
+    name: poeage-nexus-api
+    runtime: node
+    plan: starter
+    rootDir: backend
+    # Prisma's CLI is a dev dependency, so it is included explicitly.
+    buildCommand: npm ci --include=dev && npx prisma generate
+    preDeployCommand: npx prisma migrate deploy
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: 22.12.0 }
+      - { key: NODE_ENV, value: production }
+      - key: DATABASE_URL
+        fromDatabase: { name: poeage-nexus-db, property: connectionString }
+      - { key: TRUST_PROXY, value: 2 }
+      - { key: RESUME_STORAGE, value: s3 }
+      - { key: SITE_ORIGINS, sync: false }
+      - { key: S3_ENDPOINT, sync: false }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: SMTP_HOST, value: smtp.gmail.com }
+      - { key: SMTP_USER, value: poeagenexus@gmail.com }
+      - { key: SMTP_PASS, sync: false }
+      - { key: MAIL_FROM, value: "Poeage Nexus <poeagenexus@gmail.com>" }
+      - { key: NOTIFY_EMAILS, value: poeagenexus@gmail.com }
+
+databases:
+  - name: poeage-nexus-db
+    plan: basic-256mb
+    ipAllowList: [] # private network only; add your own address temporarily for admin:create and db:seed

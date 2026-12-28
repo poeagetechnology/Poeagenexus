@@ -1,0 +1,354 @@
+// Poeage Nexus database schema (PostgreSQL)
+// Table names follow the project brief; Prisma model names are singular.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  SUPER_ADMIN // everything, including users and permanent deletion
+  RECRUITER // employers, candidates, résumés, vacancies
+  HR_MANAGER // HR outsourcing enquiries and contact messages
+  EDITOR // insights / blog only
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  IN_PROGRESS
+  WON
+  LOST
+  ARCHIVED
+}
+
+enum CandidateStatus {
+  NEW
+  SCREENING
+  SHORTLISTED
+  INTERVIEWING
+  PLACED
+  ON_HOLD
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  RECEIVED
+  IN_REVIEW
+  SHORTLISTED
+  INTERVIEW
+  OFFERED
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACTOR
+  TEMPORARY
+  INTERN
+}
+
+enum WorkMode {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+
+enum VacancyStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum SubscriberStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+
+model AdminUser {
+  id             String    @id @default(uuid()) @db.Uuid
+  email          String    @unique
+  name           String
+  passwordHash   String    @map("password_hash")
+  role           AdminRole @default(EDITOR)
+  isActive       Boolean   @default(true) @map("is_active")
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedUntil    DateTime? @map("locked_until")
+  lastLoginAt    DateTime? @map("last_login_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  sessions  AdminSession[]
+  posts     BlogPost[]
+  auditLogs AuditLog[]
+
+  @@map("admin_users")
+}
+
+// Server-side sessions. Only a SHA-256 hash of the cookie token is stored.
+model AdminSession {
+  id          String   @id @default(uuid()) @db.Uuid
+  tokenHash   String   @unique @map("token_hash")
+  csrfToken   String   @map("csrf_token")
+  adminUserId String   @map("admin_user_id") @db.Uuid
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+// Who did what, including every résumé download.
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  adminUserId String?  @map("admin_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  adminUser AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// One row per business email; an employer can send many enquiries.
+model Employer {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyName   String   @map("company_name")
+  contactPerson String   @map("contact_person")
+  email         String   @unique
+  phone         String
+  country       String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  enquiries            EmployerEnquiry[]
+  hrOutsourceEnquiries HROutsourceEnquiry[]
+  vacancies            JobVacancy[]
+
+  @@index([companyName])
+  @@map("employers")
+}
+
+model EmployerEnquiry {
+  id                 String     @id @default(uuid()) @db.Uuid
+  reference          String     @unique
+  employerId         String     @map("employer_id") @db.Uuid
+  // Snapshot of what was submitted, so later enquiries never rewrite history.
+  companyName        String     @map("company_name")
+  contactPerson      String     @map("contact_person")
+  email              String
+  phone              String
+  hiringRequirements String     @map("hiring_requirements")
+  technologies       String[]
+  vacancies          Int
+  engagementType     String?    @map("engagement_type")
+  status             LeadStatus @default(NEW)
+  notes              String?
+  consentAt          DateTime   @map("consent_at")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  employer Employer @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@index([employerId])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("employer_enquiries")
+}
+
+model HROutsourceEnquiry {
+  id            String     @id @default(uuid()) @db.Uuid
+  reference     String     @unique
+  employerId    String     @map("employer_id") @db.Uuid
+  companyName   String     @map("company_name")
+  contactPerson String     @map("contact_person")
+  email         String
+  phone         String
+  employeeCount Int        @map("employee_count")
+  services      String[]
+  requirements  String
+  status        LeadStatus @default(NEW)
+  notes         String?
+  consentAt     DateTime   @map("consent_at")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  employer Employer @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@index([employerId])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("hr_outsource_enquiries")
+}
+
+model Candidate {
+  id              String          @id @default(uuid()) @db.Uuid
+  fullName        String          @map("full_name")
+  email           String          @unique
+  phone           String
+  skills          String[]
+  experienceYears Int             @map("experience_years")
+  preferredRole   String          @map("preferred_role")
+  location        String?
+  status          CandidateStatus @default(NEW)
+  notes           String?
+  consentAt       DateTime        @map("consent_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  resumes      CandidateResume[]
+  applications JobApplication[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([skills], type: Gin)
+  @@map("candidates")
+}
+
+model CandidateResume {
+  id           String   @id @default(uuid()) @db.Uuid
+  candidateId  String   @map("candidate_id") @db.Uuid
+  storageKey   String   @unique @map("storage_key")
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  sha256       String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  candidate    Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  applications JobApplication[]
+
+  @@index([candidateId, createdAt])
+  @@map("candidate_resumes")
+}
+
+model JobVacancy {
+  id                 String         @id @default(uuid()) @db.Uuid
+  slug               String         @unique
+  title              String
+  employerId         String?        @map("employer_id") @db.Uuid
+  // Public name used in job listings and JobPosting data. Null = confidential client.
+  hiringOrganization String?        @map("hiring_organization")
+  summary            String
+  description        String // Markdown
+  skills             String[]
+  employmentType     EmploymentType @default(FULL_TIME) @map("employment_type")
+  workMode           WorkMode       @default(ONSITE) @map("work_mode")
+  city               String?
+  region             String?
+  country            String // ISO 3166-1 alpha-2
+  experienceMin      Int?           @map("experience_min")
+  experienceMax      Int?           @map("experience_max")
+  openings           Int            @default(1)
+  status             VacancyStatus  @default(DRAFT)
+  publishedAt        DateTime?      @map("published_at")
+  validThrough       DateTime?      @map("valid_through")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  employer     Employer?        @relation(fields: [employerId], references: [id], onDelete: SetNull)
+  applications JobApplication[]
+
+  @@index([status, publishedAt])
+  @@index([employerId])
+  @@map("job_vacancies")
+}
+
+model JobApplication {
+  id          String            @id @default(uuid()) @db.Uuid
+  vacancyId   String            @map("vacancy_id") @db.Uuid
+  candidateId String            @map("candidate_id") @db.Uuid
+  resumeId    String?           @map("resume_id") @db.Uuid
+  status      ApplicationStatus @default(RECEIVED)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  vacancy   JobVacancy       @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  candidate Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  resume    CandidateResume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  @@unique([vacancyId, candidateId])
+  @@index([candidateId])
+  @@index([status])
+  @@map("job_applications")
+}
+
+model BlogPost {
+  id              String     @id @default(uuid()) @db.Uuid
+  slug            String     @unique
+  title           String
+  excerpt         String
+  body            String // Markdown
+  category        String
+  metaTitle       String?    @map("meta_title")
+  metaDescription String?    @map("meta_description")
+  // Only fill in for a real, named person. Empty = published by the organisation.
+  authorName      String?    @map("author_name")
+  authorTitle     String?    @map("author_title")
+  authorUrl       String?    @map("author_url")
+  status          PostStatus @default(DRAFT)
+  publishedAt     DateTime?  @map("published_at")
+  createdById     String?    @map("created_by_id") @db.Uuid
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  createdBy AdminUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([category])
+  @@map("blog_posts")
+}
+
+model ContactMessage {
+  id        String     @id @default(uuid()) @db.Uuid
+  reference String     @unique
+  name      String
+  email     String
+  phone     String?
+  company   String?
+  subject   String
+  message   String
+  status    LeadStatus @default(NEW)
+  notes     String?
+  consentAt DateTime   @map("consent_at")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+model NewsletterSubscriber {
+  id               String           @id @default(uuid()) @db.Uuid
+  email            String           @unique
+  status           SubscriberStatus @default(SUBSCRIBED)
+  unsubscribeToken String           @unique @map("unsubscribe_token")
+  consentAt        DateTime         @map("consent_at")
+  unsubscribedAt   DateTime?        @map("unsubscribed_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@map("newsletter_subscribers")
+}

@@ -1,0 +1,231 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/inter';
+
+@theme {
+  --font-sans: 'Inter Variable', 'Inter Fallback', system-ui, sans-serif;
+  --font-display: 'Manrope Variable', 'Manrope Fallback', system-ui, sans-serif;
+
+  --color-navy: #071426;
+  --color-navy-2: #0b1d36;
+  --color-navy-3: #12294a;
+  --color-blue: #1e40af;
+  --color-electric: #2563eb;
+  --color-cyan: #06b6d4;
+  --color-mist: #f5f8fc;
+  --color-ink: #101828;
+  --color-slate: #64748b;
+  --color-line: #d9e2ee;
+  --color-danger: #b42318;
+
+  --breakpoint-desk: 56.25rem;
+  --radius-control: 6px;
+  --radius-panel: 12px;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Metric-matched fallbacks keep text from shifting when the web fonts arrive. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  size-adjust: 107%;
+  ascent-override: 90%;
+  descent-override: 22.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Manrope Fallback';
+  src: local('Arial');
+  size-adjust: 103%;
+  ascent-override: 103%;
+  descent-override: 29%;
+  line-gap-override: 0%;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 6rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+    line-height: 1.65;
+    --muted: #5b6980;
+    --rule: var(--color-line);
+    --link: var(--color-electric);
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+    font-weight: 650;
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+  p, li, dd { text-wrap: pretty; }
+  :focus-visible {
+    outline: 3px solid var(--color-cyan);
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
+  ::selection { background: #bfe9f3; color: var(--color-navy); }
+  button, summary { cursor: pointer; }
+}
+
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-[1280px] px-5 sm:px-8; }
+  .section { @apply py-14 lg:py-32; }
+  .on-dark {
+    @apply bg-navy text-white;
+    --muted: #a5b6cf;
+    --rule: rgb(148 178 222 / 0.2);
+    --link: #7dd9ea;
+  }
+  .muted { color: var(--muted); }
+  .rule { border-color: var(--rule); }
+  .h-page { font-size: clamp(2.25rem, 1.4rem + 3.1vw, 4rem); }
+  .h-section { font-size: clamp(1.85rem, 1.3rem + 1.9vw, 3rem); }
+  .h-block { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem); }
+  .lead { @apply text-[1.0625rem] leading-relaxed lg:text-xl; color: var(--muted); }
+  .link { color: var(--link); @apply underline decoration-1 underline-offset-4 hover:decoration-2; }
+
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-(--radius-control) px-6 py-3 font-medium leading-tight transition-[color,background-color,border-color,scale] duration-200 active:scale-[0.98];
+  }
+  .btn-primary { @apply bg-electric text-white hover:bg-[#1d4fd0] active:bg-blue; }
+  .btn-light { @apply bg-white text-navy hover:bg-[#dcebff]; }
+  .btn-ghost { @apply border border-current/30 hover:border-current/70 hover:bg-current/5; }
+  .btn:disabled { @apply cursor-wait opacity-60; }
+
+  .input {
+    @apply block w-full rounded-(--radius-control) border border-[#8a99ae] bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-slate;
+  }
+  .input:hover { border-color: #55657c; }
+  .input:focus { @apply border-electric outline-3 outline-electric/25; outline-offset: 0; }
+  .input[aria-invalid='true'] { @apply border-danger; }
+
+  /* Cards turn a few degrees towards the pointer. Values are set in useTilt. */
+  .tilt { perspective: 1100px; }
+  .tilt > .tilt-body {
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transform-style: preserve-3d;
+    transition: transform 0.5s var(--ease-out-soft);
+  }
+  .tilt .tilt-pop { transform: translateZ(36px); }
+  .iso-lift { transition: transform 0.6s var(--ease-out-soft); }
+  .group:hover .iso-lift, .group:focus-within .iso-lift { transform: translateY(-0.4px); }
+  .iso-float { animation: iso-float 5s ease-in-out infinite; }
+}
+
+/* Phones and tablets */
+:root { --step: var(--color-electric); --gutter: 1.25rem; }
+@media (width >= 40rem) { :root { --gutter: 2rem; } }
+@media (width < 64rem) {
+  :root { --radius-panel: 22px; --radius-control: 14px; }
+  html { scroll-padding-top: 5rem; scroll-padding-bottom: 6.5rem; }
+  .input { min-height: 3.25rem; }
+
+  .rail {
+    display: flex;
+    gap: 0.875rem;
+    margin-inline: calc(-1 * var(--gutter)); /* reach the screen edges */
+    padding: 0.25rem var(--gutter) 1.75rem;
+    margin-bottom: -1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail > li { flex: 0 0 min(78%, 19rem); scroll-snap-align: start; }
+  /* Neighbouring cards sit slightly back; the one in view comes forward. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .rail > li { animation: rail-depth linear both; animation-timeline: view(inline); }
+    }
+  }
+}
+@keyframes rail-depth { 0%, 100% { scale: 0.9; } 25%, 75% { scale: 1; } }
+
+@utility rail-stage {
+  @apply rounded-2xl bg-[#eaf2ff] py-3;
+}
+@utility deck {
+  position: sticky;
+  top: calc(5rem + var(--i) * 0.65rem);
+  min-height: 15.5rem;
+  border-radius: var(--radius-panel);
+  padding: 1.5rem;
+  box-shadow: 0 -6px 16px -12px rgb(7 20 38 / 0.35);
+  --muted: #3f4d63;
+  &.is-dark { color: #fff; --muted: #e3ecfb; --step: #fff; }
+}
+
+/* Bottom sheet */
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: none;
+  border-radius: 26px 26px 0 0;
+  background: #fff;
+  color: var(--color-ink);
+  overflow: hidden;
+  translate: 0 100%;
+  transition: translate 0.36s var(--ease-out-soft), overlay 0.36s allow-discrete, display 0.36s allow-discrete;
+}
+.sheet::backdrop { background: rgb(7 20 38 / 0); transition: background-color 0.36s, overlay 0.36s allow-discrete, display 0.36s allow-discrete; }
+.sheet[open] { translate: 0 0; }
+.sheet[open]::backdrop { background: rgb(7 20 38 / 0.6); }
+@starting-style {
+  .sheet[open] { translate: 0 100%; }
+  .sheet[open]::backdrop { background: rgb(7 20 38 / 0); }
+}
+html:has(.sheet[open]) { overflow: hidden; }
+
+/* Answers open smoothly where the browser can animate to their natural height. */
+@supports (interpolate-size: allow-keywords) {
+  .faq { interpolate-size: allow-keywords; }
+  .faq::details-content { height: 0; overflow: clip; transition: height 0.3s var(--ease-out-soft), content-visibility 0.3s allow-discrete; }
+  .faq[open]::details-content { height: auto; }
+}
+.swap { animation: swap 0.35s var(--ease-out-soft); }
+@keyframes swap { from { opacity: 0.4; transform: translateY(8px); } }
+.dock { view-transition-name: dock; }
+/* A phone on its side has no height to spare; the menu has the same links. */
+@media (height < 30rem) and (orientation: landscape) { .dock { display: none; } }
+
+/* Units are the glyph's own viewBox units, about one box high. */
+@keyframes iso-float { 50% { transform: translateY(-0.3px); } }
+
+/* Page transitions use the browser's View Transitions; unsupported browsers just navigate. */
+::view-transition-old(root) { animation: 160ms ease-in both page-out; }
+::view-transition-new(root) { animation: 320ms var(--ease-out-soft) both page-in; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+.site-header { view-transition-name: site-header; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .tilt > .tilt-body { transform: none; }
+}
+
+/* Long-form text: articles, vacancies and legal pages. */
+@layer components {
+  .prose-nexus { @apply max-w-[68ch] text-[1.0625rem] leading-[1.75]; }
+  .prose-nexus > * + * { margin-top: 1.25em; }
+  .prose-nexus h2 { @apply text-2xl lg:text-[1.75rem]; margin-top: 2em; }
+  .prose-nexus h3 { @apply text-xl; margin-top: 1.6em; }
+  .prose-nexus h2 + *, .prose-nexus h3 + * { margin-top: 0.75em; }
+  .prose-nexus ul { @apply list-disc pl-6; }
+  .prose-nexus ol { @apply list-decimal pl-6; }
+  .prose-nexus li + li { margin-top: 0.45em; }
+  .prose-nexus li::marker { color: var(--color-electric); font-weight: 600; }
+  .prose-nexus blockquote { @apply rounded-(--radius-panel) bg-mist p-5; }
+}
