@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { del, get, put } from '@vercel/blob';
 import { AwsClient } from 'aws4fetch';
 import { env } from '../config/env.js';
 
@@ -49,5 +50,20 @@ const s3 = {
   },
 };
 
-export const storage = env.RESUME_STORAGE === 's3' ? s3 : local;
+// Vercel Blob. The store must be private: a public one refuses these calls.
+const blob = {
+  async put(key, buffer, mimeType) {
+    await put(checked(key), buffer, { access: 'private', addRandomSuffix: false, contentType: mimeType });
+  },
+  async get(key) {
+    const file = await get(checked(key), { access: 'private' });
+    if (file?.statusCode !== 200) throw new Error('The file is not in the Blob store');
+    return Buffer.from(await new Response(file.stream).arrayBuffer());
+  },
+  async remove(key) {
+    await del(checked(key));
+  },
+};
+
+export const storage = { local, s3, blob }[env.RESUME_STORAGE];
 export const newResumeKey = (extension) => `resumes/${new Date().getUTCFullYear()}/${randomUUID()}.${extension}`;

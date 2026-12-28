@@ -6,6 +6,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://backend-six-neon-37.vercel.app/api/:path*" },
     { "source": "/admin", "destination": "/app-shell" },
     { "source": "/admin/:path*", "destination": "/app-shell" },
     { "source": "/careers/:slug", "destination": "/app-shell" },

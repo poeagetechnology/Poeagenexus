@@ -103,19 +103,26 @@ Both test suites start their own temporary database, so your data is not touched
 
 ## Deploy
 
-The website goes to Vercel. The API and database go to a Node host; [render.yaml](render.yaml) is ready for Render. Visitors only ever talk to the website address: Vercel forwards `/api/*` to the API, so admin cookies stay on one domain.
+Everything runs on Vercel as two projects from this repository. Visitors only ever talk to the website address: Vercel forwards `/api/*` to the API (first entry of `rewrites` in [frontend/vercel.json](frontend/vercel.json)), so admin cookies stay on one domain.
 
-1. **Résumé bucket.** Create a private S3-compatible bucket (Cloudflare R2, AWS S3 or similar) with public access off, and an access key limited to it. Do not use local storage on hosts that clear their disk at every deployment.
-2. **API and database.** Push the repository to GitHub. In Render choose New > Blueprint and select it. Fill in the requested values; `SITE_ORIGINS` is the final website address, for example `https://www.example.com`. Migrations run before each deployment.
-3. **First data.** From your computer, with `DATABASE_URL` set to the external database address, run `npm run db:seed` and `npm run admin:create` in `backend/`. Allow your IP address in the database settings for this, then remove it.
-4. **Website.** In Vercel import the repository with **Root Directory** `frontend`. Add the API address as the first entry of `rewrites` in [vercel.json](frontend/vercel.json): `{ "source": "/api/:path*", "destination": "https://<your API>/api/:path*" }`. A production build stops with an error until this is done, because the forms would not work. Set `VITE_SITE_URL` (final address), `PRERENDER_API_URL` (the API address) and the contact values from [.env.example](frontend/.env.example). Deploy, then add the domain.
+| Project | Root Directory | Settings |
+|---|---|---|
+| `poeage-nexus` (website) | `frontend` | contact values from [.env.example](frontend/.env.example); `VITE_SITE_URL` once there is a domain |
+| `backend` (API) | `backend` | `SITE_ORIGINS` (website address), the `SMTP_*` and mail values from [.env.example](backend/.env.example), plus the two stores below |
+
+1. **Database.** In the `backend` project open Storage, create a Prisma Postgres database in Singapore and connect it. This sets `DATABASE_URL`.
+2. **Résumé storage.** In the same place create a Blob store with **private** access in Singapore and connect it. This sets `BLOB_STORE_ID`.
+3. **Deploy.** Push to `main`. The API build creates the tables and adds the launch articles; it stops with a list if a setting is missing.
+4. **First administrator.** From your computer, in `backend/`, run `npm run admin:create` with `DATABASE_URL` and `ADMIN_EMAIL` set for that one command. The password is shown once.
 5. **Check.** Send one test enquiry and one test résumé, find both in the admin area, download the résumé, then delete them. Check that the notification email arrived.
 
-On another host, run `npm ci --include=dev && npx prisma generate`, then `npx prisma migrate deploy`, then `node server.js`.
+After adding a domain, put it in `SITE_ORIGINS` and `VITE_SITE_URL` and deploy both projects again. Otherwise the forms refuse to send from the new address.
+
+**Another host for the API.** [render.yaml](render.yaml) is ready for Render with an S3-compatible bucket. Elsewhere run `npm ci --include=dev && npx prisma generate`, then `npx prisma migrate deploy`, then `node server.js`. Change the address in `frontend/vercel.json` to match.
 
 **Rebuild after publishing.** Create a Deploy Hook in the Vercel project settings and open its address after publishing, or on a daily schedule. This adds new articles and vacancies to the static HTML and the sitemap.
 
-**Proxies.** `TRUST_PROXY` is the number of proxies between the visitor and the API. If it is too low, all visitors share one rate limit. If it is too high, visitors can fake their address. The value 2 is meant for Vercel in front of Render; confirm it after deploying. Run `curl -si -H "X-Forwarded-For: 1.2.3.4" https://your-site/api/health` a few times with different made-up addresses. The remaining count (`r=`) in the `RateLimit` header must keep falling. Then open the same address from another network: it must have its own count.
+**Proxies.** `TRUST_PROXY` is the number of proxies between the visitor and the API. If it is too low, all visitors share one rate limit. If it is too high, visitors can fake their address. On Vercel it is 1 by default; Render behind Vercel uses 2. Confirm it after deploying. Run `curl -si -H "X-Forwarded-For: 1.2.3.4" https://your-site/api/health` a few times with different made-up addresses. The remaining count (`r=`) in the `RateLimit` header must keep falling. Then open the same address from another network: it must have its own count.
 
 **More than one API server.** Rate limits are counted in memory, per server. Add a shared store to `express-rate-limit` before running several.
 

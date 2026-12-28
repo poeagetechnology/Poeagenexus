@@ -1,7 +1,7 @@
 // End-to-end API tests against a throwaway PostgreSQL server.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -261,5 +261,34 @@ describe('admin work', () => {
     await admin.send('patch', `/users/${idOf('HR_MANAGER')}`, { isActive: false });
     assert.equal((await hr.send('get', '/auth/me')).status, 401);
     assert.equal((await admin.send('patch', `/users/${idOf('SUPER_ADMIN')}`, { isActive: false })).status, 409);
+  });
+});
+
+describe('running on Vercel', () => {
+  const run = (args, extra) => spawnSync(process.execPath, args, {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: undefined, RESUME_STORAGE: undefined, TRUST_PROXY: undefined, RATE_LIMIT_DISABLED: 'false', DOTENV_CONFIG_PATH: 'none', VERCEL: '1', ...extra },
+  });
+  const show = ['--input-type=module', '-e', "const { env } = await import('./config/env.js'); console.log(JSON.stringify([env.isProduction, env.RESUME_STORAGE, env.TRUST_PROXY]))"];
+
+  it('uses safe defaults and names every missing setting', () => {
+    const ok = run(show, { BLOB_STORE_ID: 'store_test' });
+    assert.equal(ok.stdout.trim().split('\n').at(-1), '[true,"blob",1]', ok.stderr);
+    const bad = run(show, { SITE_ORIGINS: '' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /SITE_ORIGINS/);
+    assert.match(bad.stderr, /BLOB_STORE_ID/);
+    assert.match(run(show, { RESUME_STORAGE: 'local' }).stderr, /lost on Vercel/);
+  });
+
+  it('adds the launch articles once, through a connection pool address', async () => {
+    await prisma.blogPost.deleteMany();
+    const seed = () => run(['prisma/seed.js', '--if-empty'], { RESUME_STORAGE: 'blob', BLOB_STORE_ID: 'store_test', DATABASE_URL_POOLED: db.url });
+    const first = seed();
+    assert.match(first.stdout, /[1-9]\d* article\(s\) added/, first.stderr);
+    await prisma.blogPost.delete({ where: { id: (await prisma.blogPost.findFirst()).id } });
+    const left = await prisma.blogPost.count();
+    assert.match(seed().stdout, /already there/);
+    assert.equal(await prisma.blogPost.count(), left);
   });
 });

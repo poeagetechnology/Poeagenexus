@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 
@@ -23,7 +24,8 @@ const site = env.SITE_ORIGINS[0] ?? '';
 // All messages are plain text, so submitted content cannot inject markup.
 function send(message) {
   if (!transport) return;
-  transport.sendMail({ from: env.MAIL_FROM, ...message }).catch((err) => console.error('Email could not be sent:', err.message));
+  // The visitor does not wait for this, but Vercel must keep the server awake until it is done. Elsewhere waitUntil does nothing.
+  waitUntil(transport.sendMail({ from: env.MAIL_FROM, ...message }).catch((err) => console.error('Email could not be sent:', err.message)));
 }
 
 export const sendTest = () => transport.sendMail({ from: env.MAIL_FROM, to: env.NOTIFY_EMAILS, subject: 'Test from the Poeage Nexus website', text: 'Email is working. New enquiries will arrive in this inbox.' });

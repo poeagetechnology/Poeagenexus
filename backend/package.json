@@ -8,6 +8,8 @@
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
     "aws4fetch": "^1.0.20",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
