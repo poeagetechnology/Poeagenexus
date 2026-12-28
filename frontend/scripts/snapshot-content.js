@@ -4,6 +4,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { loadEnv } from 'vite';
 
 const env = { ...loadEnv('production', process.cwd(), ''), ...process.env };
+
+// Without the API every form on the site fails, so never let such a build go live.
+if (env.VERCEL_ENV === 'production') {
+  const { rewrites } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  if (!rewrites.some((r) => r.source === '/api/:path*' && r.destination.startsWith('https://'))) {
+    throw new Error('The API is not connected. Add this as the first entry of "rewrites" in vercel.json: { "source": "/api/:path*", "destination": "https://<your API>/api/:path*" }');
+  }
+}
 const base = env.PRERENDER_API_URL?.replace(/\/+$/, '');
 
 async function fetchItems(path) {

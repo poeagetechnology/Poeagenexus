@@ -1,11 +1,11 @@
 // Serves dist/ the way the production host does: clean URLs, real 404s, the app shell for
 // addresses that only exist in the database, security headers and an /api proxy.
 import { createServer, request } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createGzip } from 'node:zlib';
 import path from 'node:path';
-import { config } from '../vercel.js';
 
+const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
 const dist = path.resolve('dist');
 const port = Number(process.env.PORT ?? 4173);
 const api = new URL(process.env.API_ORIGIN ?? 'http://localhost:4000');
